@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>packer · demos</title>
+  <link rel="stylesheet" href="../site/style.css">
+</head>
+<body class="studio-body">
+<div class="studio">
+  <aside class="panel">
+    <a class="back" href="../index.html">← packer</a>
+    <p class="byline">Created by Sam Webster · <a href="https://samjwebster.com">samjwebster.com</a> · <a href="https://github.com/samjwebster">github.com/samjwebster</a> · <a href="https://instagram.com/tntwntythr">instagram.com/tntwntythr</a></p>
+    <h1>Demos</h1>
+    <p class="dim" style="margin:0">Generative p5 sketches. Every mark is placed through a <code>Packer</code>.</p>
+
+    <h3>Piece</h3>
+    <select id="pick"></select>
+    <div class="row">
+      <button id="new">new seed</button>
+      <button id="save">save PNG</button>
+    </div>
+    <p id="state" class="dim"></p>
+
+    <h3>About</h3>
+    <p id="about" style="margin:0"></p>
+
+    <h3>Uses</h3>
+    <p id="uses" class="uses"></p>
+
+    <h3>Source</h3>
+    <a id="src">sketch.js</a>
+
+    <p class="note">Every shape is drawn from what Packer hands back: the stored polygons, their contours and centerlines.
+      Shared helpers are in <code>demos/lib/kit.js</code>. The piece fills the frame and is rebuilt when the window is resized.</p>
+  </aside>
+
+  <main class="stage">
+    <iframe id="frame" title="demo"></iframe>
+  </main>
+</div>
+
+<script>
+const DEMOS = {
+  shutter: {
+    title: "Shutter",
+    about: "Rotated rectangles, biggest first, at angles snapped to a per-seed step. One to three anchors go in first with a wide halo of padding; after that each rect is either rejected on overlap or clipped around what is there. A noise field picks each rect's ink and style: solid, outline, louvred hatching, blinds or concentric bands.",
+    uses: ["Packer.rect(…, angle)", "per-shape padding (anchor halos)", "reject + clip mixed", "el.clipLines() (hatching)", "el.contours()", "el.outlines()"],
+  },
+  circuit: {
+    title: "Circuit",
+    about: "A circuit board that routes itself. Chips and mounting holes are packed first. Traces leave the pins on a 45° grid as polylines in clip mode, so each one stops where it meets something, and a via marks the cut. Parts fill the gaps, then copper pours are clipped around everything.",
+    uses: ["Packer.polyline in clip mode (traces)", "el.polygons (clipped trace bodies)", "el.lines (cut ends → vias)", "clip mode rects (pours)", "el.clipLines() (pour hatch)"],
+  },
+  seams: {
+    title: "Seams",
+    about: "Straight lines only, added one at a time in clip mode, keeping the longest piece. Each line takes its angle, spacing, weight and ink from the territory it starts in: regions packed on a second Packer. Some territories are tinted; the rest only show where two fields of lines meet.",
+    uses: ["Packer.line in clip mode, pieces: \"largest\"", "padding as line spacing", "a second Packer for territories", "el.contains()", "el.contours() (voids)", "el.clipLines() (cross-hatch)"],
+  },
+  mosaic: {
+    title: "Mosaic",
+    about: "An aerial view of land parcels. Monuments, rings and a canal are placed first; then the grid cells are added in clip mode, so those features bite into them. Each cell is filled from its own packed geometry: concentric bands, or tiles, discs, stripes, weave, rays and ripples packed inside the cell on a second Packer.",
+    uses: ["per-shape padding (monument halos)", "clip mode (cells)", "polyline clip (rings, canal)", "packing inside an element", "el.contours()", "isFree() (mortar)"],
+  },
+};
+
+const $ = id => document.getElementById(id);
+const pick = $("pick"), frame = $("frame");
+pick.innerHTML = Object.entries(DEMOS).map(([id, d]) => `<option value="${id}">${d.title}</option>`).join("");
+
+function show(id, seed = Math.floor(Math.random() * 1e9)) {
+  if (!DEMOS[id]) id = "shutter";
+  const d = DEMOS[id];
+  pick.value = id;
+  history.replaceState(null, "", "#" + id);
+  $("about").textContent = d.about;
+  $("uses").innerHTML = d.uses.map(u => `<code>${u}</code>`).join(" ");
+  $("src").href = `${id}/sketch.js`;
+  $("src").textContent = `${id}/sketch.js`;
+  $("state").textContent = "loading…";
+  frame.src = `${id}/index.html?seed=${seed}`;
+}
+
+pick.onchange = () => show(pick.value);
+$("new").onclick = () => show(pick.value);
+$("save").onclick = () => frame.contentWindow.postMessage({ cmd: "save" }, "*");
+window.addEventListener("message", e => {
+  const m = e.data || {};
+  if (m.seed != null) $("state").textContent = `seed ${m.seed} · ${m.running ? "rendering…" : "done"}`;
+});
+show(location.hash.slice(1));
+</script>
+</body>
+</html>

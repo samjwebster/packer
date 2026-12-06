@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>packer · Test Bench</title>
+  <link rel="stylesheet" href="../../site/style.css">
+  <script src="../../lib/p5.min.js"></script>
+  <script src="../../lib/clipper.js"></script>
+  <script src="../../src/packer.js"></script>
+  <script src="../../test/tests.js"></script>
+  <script src="sketch.js"></script>
+  <style>
+    .grid { display: grid; grid-template-columns: 56px 1fr; gap: 8px; align-items: center; }
+    .grid input[type=range] { width: 100%; }
+    .checks label { display: flex; margin: 5px 0; }
+    #stats { font: 12px var(--mono); margin: 0; }
+    #stats td { padding: 3px 10px 3px 0; border-bottom: 1px solid var(--line); }
+    #stats td:first-child { color: var(--dim); }
+    #tests { font: 11px/1.5 var(--mono); }
+    #tests .ok { color: #1d7a4e; } #tests .bad { color: #c2410c; }
+    #tests p { font-size: 13px; font-weight: 600; margin: 16px 0 8px; }
+    kbd { font: 11px var(--mono); background: var(--panel); border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; }
+    .keys { color: var(--dim); line-height: 1.9; }
+  </style>
+</head>
+<body class="studio-body">
+<div class="studio">
+  <main class="stage" id="stage"></main>
+
+  <aside class="panel" id="side">
+    <a class="back" href="../../index.html">← packer</a>
+    <h1>Test Bench</h1>
+    <p class="dim" style="margin:0">Scenes that exercise packer.js, with the internals made visible.</p>
+
+    <h3>Scene</h3>
+    <select id="scene"></select>
+    <p id="about" class="dim"></p>
+    <div class="row">
+      <button id="regen">regenerate</button>
+      <button id="save">save PNG</button>
+    </div>
+
+    <div id="ix" hidden>
+      <h3>Interactive</h3>
+      <div class="grid">
+        <span class="dim">shape</span><select id="ix-kind"></select>
+        <span class="dim">size</span><input type="range" id="ix-size" min="0.005" max="0.3" step="0.005">
+        <span class="dim">angle</span><input type="range" id="ix-angle" min="0" max="360">
+        <span></span><label><input type="checkbox" id="ix-clip"> clip mode</label>
+      </div>
+      <p class="dim">Click to add. For lines, drag from start to end.</p>
+    </div>
+
+    <h3>Show</h3>
+    <div class="checks">
+      <label><input type="checkbox" id="clipped"> outline clipped elements</label>
+      <label><input type="checkbox" id="halos"> padding halos</label>
+      <label><input type="checkbox" id="bodies"> line bodies (thickened outline)</label>
+      <label><input type="checkbox" id="debug"> quadtree</label>
+    </div>
+
+    <h3>Padding mode</h3>
+    <select id="mode">
+      <option value="max">max: the larger halo wins</option>
+      <option value="sum">sum: halos add up</option>
+      <option value="new">new: only the incoming shape's</option>
+    </select>
+
+    <h3>Stats</h3>
+    <table id="stats"></table>
+
+    <div id="tests" hidden></div>
+
+    <h3>Keys</h3>
+    <div class="keys">
+      <kbd>1</kbd>–<kbd>8</kbd> scene · <kbd>r</kbd> regenerate · <kbd>s</kbd> save<br>
+      <kbd>h</kbd> clipped · <kbd>p</kbd> halos · <kbd>b</kbd> bodies · <kbd>d</kbd> quadtree · <kbd>m</kbd> padding mode<br>
+      scene 6: <kbd>c</kbd> shape · <kbd>k</kbd> clip · <kbd>q</kbd>/<kbd>e</kbd> rotate · scroll size
+    </div>
+  </aside>
+</div>
+
+  <script src="ui.js"></script>
+</body>
+</html>

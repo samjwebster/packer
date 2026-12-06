@@ -1,0 +1,18 @@
+{
+  "name": "packer",
+  "version": "1.0.0",
+  "description": "Pack circles, ellipses, rects, polygons and thick lines into 2D space without overlap. Reject or clip on collision.",
+  "main": "dist/packer.bundle.js",
+  "files": [
+    "dist",
+    "src",
+    "lib/clipper.js"
+  ],
+  "scripts": {
+    "build": "node build.js",
+    "test": "node test/run-tests.js && node test/run-tests.js --dist"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>packer: shape packing with clip or reject</title>
+  <meta name="description" content="Pack circles, ellipses, rects, polygons and thick lines into 2D space without overlap. Reject or clip on collision.">
+  <link rel="stylesheet" href="site/style.css">
+  <script src="lib/p5.min.js"></script>
+  <script src="dist/packer.bundle.min.js"></script>
+</head>
+<body>
+
+<header class="wrap">
+  <p class="byline">Created by Sam Webster · <a href="https://samjwebster.com">samjwebster.com</a> · <a href="https://github.com/samjwebster">github.com/samjwebster</a> · <a href="https://instagram.com/tntwntythr">instagram.com/tntwntythr</a></p>
+  <h1>packer</h1>
+  <p class="lede">Pack circles, ellipses, rects, polygons and thick lines into a 2D area without overlap.
+    When a new shape collides with an existing one, either <b>reject</b> it or <b>clip</b> it to the space that is left.</p>
+  <nav>
+    <a href="dist/packer.bundle.min.js" download>packer.bundle.min.js <small>111 KB, Clipper included</small></a>
+    <a href="dist/packer.min.js" download>packer.min.js <small>14 KB, needs ClipperLib</small></a>
+    <a href="#api">API</a>
+    <a href="demos/index.html">Demos</a>
+    <a href="examples/testbench/index.html">Test Bench</a>
+  </nav>
+</header>
+
+<section class="wrap">
+  <figure class="hero">
+    <div class="sketch" id="hero"></div>
+    <figcaption>
+      <span id="hero-stats"></span>
+      <span class="sep">·</span> hover a shape to inspect it
+      <button data-restart="hero">restart</button>
+    </figcaption>
+  </figure>
+  <pre class="info" id="hero-info"> </pre>
+</section>
+
+<section class="wrap">
+  <h2>Quick start</h2>
+  <div class="cols">
+<pre><code>&lt;script src="p5.min.js">&lt;/script>
+&lt;script src="packer.bundle.min.js">&lt;/script>
+&lt;script src="sketch.js">&lt;/script></code></pre>
+<pre><code>// Or bring your own Clipper (6.4.x)
+&lt;script src="clipper.js">&lt;/script>
+&lt;script src="packer.min.js">&lt;/script>
+
+// Node: no p5 needed, output is plain [x, y] arrays
+const { Packer } = require("./packer.bundle.min.js");</code></pre>
+  </div>
+<pre><code>// sketch.js: random circle packing
+let packer;
+
+function setup() {
+  createCanvas(800, 600);
+  packer = new Packer(width, height, { padding: 4 });
+  noStroke();
+  fill(30, 60, 95);
+  for (let i = 0; i &lt; 3000; i++) {
+    const r = map(i, 0, 3000, 60, 3);                // big first, then smaller
+    const el = packer.add(Packer.circle(random(width), random(height), r));
+    if (el) el.draw();                               // null when it would overlap
+  }
+}</code></pre>
+</section>
+
+<section class="wrap demo">
+  <h2>Reject vs. clip</h2>
+  <p>The same sequence of random circles, added both ways.</p>
+  <div class="cols">
+    <figure>
+      <div class="sketch" id="rc-reject"></div>
+      <figcaption><code>packer.add(shape)</code> <span id="rc-reject-stats"></span></figcaption>
+    </figure>
+    <figure>
+      <div class="sketch" id="rc-clip"></div>
+      <figcaption><code>packer.add(shape, true)</code> <span id="rc-clip-stats"></span> <button data-restart="rc">restart</button></figcaption>
+    </figure>
+  </div>
+<pre><code>// reject: stored only if it touches nothing
+packer.add(Packer.circle(x, y, r));
+
+// clip: overlapping parts are cut away (rings, crescents...).
+// Rejected anyway if less than minKeep (default 15%) of the area survives.
+const el = packer.add(Packer.circle(x, y, r), true);
+const el = packer.add(Packer.circle(x, y, r), { clip: true, minKeep: 0.5, pieces: "largest" });
+
+el.draw();      // clipped elements draw as polygons with holes, unclipped circles as circle()</code></pre>
+</section>
+
+<section class="wrap demo">
+  <h2>Lines</h2>
+  <p>Lines and polylines clip along their centerline, so every surviving piece keeps its full stroke width.
+    The pieces come back in <code>el.lines</code> as separate polylines.</p>
+  <div class="cols">
+    <figure>
+      <div class="sketch" id="lines"></div>
+      <figcaption>
+        <label><input type="checkbox" id="lines-pieces"> colour each piece</label>
+        <button data-restart="lines">restart</button>
+      </figcaption>
+    </figure>
+<pre><code>// obstacles first
+packer.add(Packer.circle(x, y, r));
+
+// a flow line, clipped around everything already there
+const pts = [];
+let x = random(width), y = random(height);
+for (let i = 0; i &lt; 80; i++) {
+  pts.push([x, y]);
+  const a = noise(x * 0.005, y * 0.005) * TWO_PI * 2;
+  x += cos(a) * 4;
+  y += sin(a) * 4;
+}
+const el = packer.add(Packer.polyline(pts, 3, null, "round"), { clip: true, minLength: 8 });
+
+if (el) {
+  noFill(); stroke(0); strokeWeight(el.shape.weight);
+  el.drawLines();               // or loop over el.lines yourself
+}</code></pre>
+  </div>
+</section>
+
+<section class="wrap demo">
+  <h2>Padding</h2>
+  <p>Each element keeps its own halo (shaded). Padding can be set per packer, per shape or per call.
+    <code>paddingMode</code> decides how two halos combine.</p>
+  <div class="cols">
+    <figure>
+      <div class="sketch" id="pad"></div>
+      <figcaption>
+        paddingMode
+        <select id="pad-mode"><option>max</option><option>sum</option><option>new</option></select>
+        <span class="dim" id="pad-mode-note"></span>
+        <button data-restart="pad">restart</button>
+      </figcaption>
+    </figure>
+<pre><code>packer = new Packer(width, height, { padding: 2, paddingMode: "max" });
+
+const big = Packer.circle(x, y, r);
+big.padding = 16;                                   // keeps everything 16px away
+packer.add(big);
+
+packer.add(Packer.circle(x, y, r));                 // packer default: 2
+packer.add(Packer.circle(x, y, r), { padding: 0 }); // this call only
+
+// "max"  gap = the larger of the two paddings
+// "sum"  gap = both paddings added
+// "new"  gap = the incoming shape's padding only
+
+// draw a halo: stroke the outline at twice the padding
+noFill(); stroke(0, 30); strokeWeight(2 * el.padding); strokeJoin(ROUND);
+el.draw();</code></pre>
+  </div>
+</section>
+
+<section class="wrap demo">
+  <h2>Test before placing</h2>
+  <p><code>preview()</code> runs the same checks as <code>add()</code> without storing anything.
+    Move over the canvas to see the result, then click to add.</p>
+  <div class="cols">
+    <figure>
+      <div class="sketch cursor" id="ix"></div>
+      <figcaption>
+        <select id="ix-kind"><option>circle</option><option>rect</option><option>line</option><option>star</option></select>
+        <label><input type="checkbox" id="ix-clip" checked> clip</label>
+        <label>size <input type="range" id="ix-size" min="8" max="120" value="44"></label>
+        <label>angle <input type="range" id="ix-angle" min="0" max="180" value="20"></label>
+        <button data-restart="ix">reset</button>
+      </figcaption>
+    </figure>
+<pre><code>function draw() {
+  background(245);
+  for (const el of packer.elements) el.draw();
+
+  const shape = Packer.rect(mouseX, mouseY, 80, 40, angle);
+  const ghost = packer.preview(shape, true);   // not stored
+  if (ghost) {
+    fill(0, 60);
+    ghost.draw();
+  } else {
+    text(packer.lastRejection, mouseX, mouseY); // "overlap", "too-clipped", ...
+  }
+}
+
+function mousePressed() {
+  packer.add(Packer.rect(mouseX, mouseY, 80, 40, angle), true);
+}
+
+// cheaper yes/no checks
+packer.canPlace(shape, clip);
+packer.isFree(x, y, clearance);
+packer.elementsAt(mouseX, mouseY);</code></pre>
+  </div>
+  <pre class="info" id="ix-info"> </pre>
+</section>
+
+<section class="wrap demo">
+  <h2>Filling shapes</h2>
+  <p>Any element, clipped or not, can clip polylines to its outline (hatching) or give concentric insets (contours).
+    Everything is polylines, so it plots as-is.</p>
+  <div class="cols">
+    <figure>
+      <div class="sketch" id="fill"></div>
+      <figcaption><button data-restart="fill">restart</button></figcaption>
+    </figure>
+<pre><code>noFill();
+
+// hatching: parallel lines across the bbox, clipped to the shape (inset 2)
+const b = el.bbox, d = dist(b.minX, b.minY, b.maxX, b.maxY);
+const lines = [];
+for (let t = -d / 2; t &lt; d / 2; t += 5) {
+  const cx = (b.minX + b.maxX) / 2 - sin(a) * t, cy = (b.minY + b.maxY) / 2 + cos(a) * t;
+  lines.push([[cx - cos(a) * d, cy - sin(a) * d], [cx + cos(a) * d, cy + sin(a) * d]]);
+}
+for (const [p, q] of el.clipLines(lines, 2)) line(p[0], p[1], q[0], q[1]);
+
+// contours: inset by 5 again and again until nothing is left
+for (const level of el.contours(5))
+  for (const ring of level) {
+    beginShape();
+    for (const [x, y] of ring) vertex(x, y);
+    endShape();
+  }</code></pre>
+  </div>
+</section>
+
+<section class="wrap" id="api">
+  <h2>API</h2>
+
+  <h3><code>new Packer(width, height, opts)</code></h3>
+  <table>
+    <tr><th>option</th><th>default</th><th></th></tr>
+    <tr><td><code>padding</code></td><td>0</td><td>gap kept around each element</td></tr>
+    <tr><td><code>paddingMode</code></td><td>"max"</td><td>how two paddings combine: <code>"max"</code>, <code>"sum"</code>, <code>"new"</code></td></tr>
+    <tr><td><code>margin</code></td><td>0</td><td>gap between elements and the bounds</td></tr>
+    <tr><td><code>confine</code></td><td>true</td><td>keep elements inside the bounds (clip mode clips to them, otherwise rejects)</td></tr>
+    <tr><td><code>minKeep</code></td><td>0.15</td><td>clip mode: reject if less than this fraction of the area (lines: length) survives</td></tr>
+    <tr><td><code>minArea</code></td><td>(0.002·min(w,h))²</td><td>clip mode: drop fragments smaller than this</td></tr>
+    <tr><td><code>minLength</code></td><td>line weight</td><td>clip mode: drop line pieces shorter than this</td></tr>
+    <tr><td><code>pieces</code></td><td>"all"</td><td>clip mode: <code>"all"</code> fragments or only the <code>"largest"</code></td></tr>
+    <tr><td><code>arcTolerance</code></td><td>0.1% of min(w,h)</td><td>max deviation when approximating curves</td></tr>
+    <tr><td><code>precision</code></td><td>1000</td><td>Clipper integer scale (coords are multiplied by this)</td></tr>
+    <tr><td><code>capacity</code></td><td>8</td><td>quadtree node capacity</td></tr>
+  </table>
+
+  <h3>Shapes</h3>
+  <p class="note"><code>data</code> is any payload; it comes back as <code>el.data</code>. Set <code>shape.padding</code> to override the padding for that shape. Angles are radians.</p>
+<pre><code>Packer.circle(x, y, r, data?, segments?)
+Packer.ellipse(x, y, rx, ry, angle?, data?, segments?)
+Packer.rect(cx, cy, w, h, angle?, data?)              // centered, rotated about its center
+Packer.polygon([[x, y], ...], data?)                  // self-intersections resolved (non-zero)
+Packer.line(x1, y1, x2, y2, weight?, data?, cap?)     // cap: "butt" | "round" | "square"
+Packer.polyline([[x, y], ...], weight?, data?, cap?)</code></pre>
+
+  <h3>Packer methods</h3>
+  <table>
+    <tr><td><code>add(shape, clip?)</code></td><td>store it; returns a <code>PackedElement</code> or <code>null</code>. <code>clip</code> is a boolean or an options object (any option above, plus <code>clip</code>, <code>force</code>, <code>ignore</code>)</td></tr>
+    <tr><td><code>preview(shape, clip?)</code></td><td>what <code>add()</code> would return, without storing</td></tr>
+    <tr><td><code>canPlace(shape, clip?)</code></td><td>boolean</td></tr>
+    <tr><td><code>remove(el)</code>, <code>clear()</code></td><td></td></tr>
+    <tr><td><code>query(x0, y0, x1, y1)</code></td><td>elements whose bounding boxes intersect the box</td></tr>
+    <tr><td><code>elementsAt(x, y)</code></td><td>elements containing the point</td></tr>
+    <tr><td><code>isFree(x, y, clearance?)</code></td><td>point is at least <code>clearance</code> from everything</td></tr>
+    <tr><td><code>lastRejection</code></td><td><code>"overlap"</code>, <code>"out-of-bounds"</code>, <code>"too-clipped"</code>, <code>"fully-clipped"</code> or <code>"degenerate"</code></td></tr>
+    <tr><td><code>elements</code></td><td>every stored element, in insertion order</td></tr>
+    <tr><td><code>debug(g?)</code></td><td>draw the quadtree</td></tr>
+  </table>
+  <p class="note"><code>force: true</code> stores the shape untouched, skipping all checks; useful for occluders added in depth order.
+    <code>ignore: el => bool</code> skips chosen existing elements during the check.</p>
+
+  <h3>PackedElement</h3>
+  <table>
+    <tr><td><code>draw(g?)</code></td><td>draw the shape with the current fill/stroke. <code>g</code> can be a <code>p5.Graphics</code> or a p5 instance</td></tr>
+    <tr><td><code>drawLines(g?)</code></td><td>lines: draw the centerline pieces as strokes</td></tr>
+    <tr><td><code>polygons</code></td><td><code>[[outer, hole, ...], ...]</code>, rings of <code>[x, y]</code></td></tr>
+    <tr><td><code>lines</code></td><td>lines only: surviving centerline pieces <code>[[[x, y], ...], ...]</code></td></tr>
+    <tr><td><code>clipped</code></td><td>true if anything was cut away</td></tr>
+    <tr><td><code>area</code>, <code>origArea</code></td><td>after / before clipping</td></tr>
+    <tr><td><code>length</code>, <code>origLength</code></td><td>lines only</td></tr>
+    <tr><td><code>shape</code>, <code>kind</code>, <code>data</code>, <code>padding</code>, <code>bbox</code>, <code>id</code></td><td></td></tr>
+    <tr><td><code>contains(x, y)</code></td><td>point test, holes respected</td></tr>
+    <tr><td><code>clipLines(polylines, inset?)</code></td><td>clip polylines to this shape</td></tr>
+    <tr><td><code>contours(step, start?)</code></td><td>concentric insets, outermost first</td></tr>
+    <tr><td><code>outlines()</code></td><td>every ring as a closed polyline</td></tr>
+  </table>
+
+  <h3>Without p5</h3>
+  <p class="note">Nothing in the packing depends on p5; only <code>draw()</code> and <code>drawLines()</code> call it. With Canvas 2D:</p>
+<pre><code>ctx.beginPath();
+for (const poly of el.polygons)
+  for (const ring of poly) {
+    ring.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+    ctx.closePath();
+  }
+ctx.fill("evenodd");</code></pre>
+</section>
+
+<footer class="wrap">
+  Polygon booleans and offsets by <a href="https://www.angusj.com/clipper2/Docs/Overview.htm">Clipper</a> 6.4.2 (Angus Johnson, Boost Software License), included in the bundle.
+</footer>
+
+<script src="site/demos.js"></script>
+</body>
+</html>
